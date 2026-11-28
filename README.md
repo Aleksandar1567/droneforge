@@ -44,7 +44,7 @@ Primjer izlaza (`make run` + `tools/plot.py`):
 
 ## Rad na zadacima
 - Svaki zadatak iz `TASKS.md` je GitHub issue s istim brojem: **T001 = #1, …, T100 = #100**.
-  Labele: jezik (`lang:C`, `lang:C++`), težina (`★`, `★★`, `★★★`), sekcija (`A-matematika` … `J-cpp`); milestone = sekcija.
+  Labele: jezik (`lang:C`, `lang:C++`), težina (`★ lagano`, `★★ srednje`, `★★★ teško`), `start-here` (plan za prva 2 tjedna), sekcija (`A-matematika` … `J-cpp`); milestone = sekcija.
 - Jedan zadatak = jedna grana, npr. `t013-biquad`, i jedan PR s `Closes #13` u opisu.
 - Kriterij *Done when* iz issuea pretvori u test u `tests/` prije nego zatvoriš issue.
 - Prije PR-a: `make test` i `make asan` moraju proći.
