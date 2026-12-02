@@ -1,50 +1,106 @@
 # droneforge
 
-Mali flight-control stack u C-u za učenje: PID, filteri, mixer za kvadkopter, simulator fizike i testovi.
-Sve se vrti na računalu (bez hardvera), a regulatori su napisani tako da se kasnije mogu prebaciti na mikrokontroler.
+A small quadcopter flight-control stack in C, built for learning: PID, filters, a quad-X mixer, a physics simulator, tests and a live 3D viewer.
+Everything runs on a PC (no hardware needed), and the controllers are written so they can later be moved to a microcontroller.
 
-## Brzi start
+## Quick start
 ```bash
-make test        # svi unit i integracijski testovi
-make asan        # isto, uz AddressSanitizer + UBSan
-make run         # simulira misiju i piše flight.csv
-python3 tools/plot.py flight.csv   # (treba matplotlib) -> flight.png
+make test        # all unit and integration tests
+make asan        # the same, with AddressSanitizer + UBSan
+make fly         # interactive 3D simulator (raylib window, see below)
+make run         # flies the demo mission without graphics and writes flight.csv
+python3 tools/plot.py flight.csv   # (needs matplotlib) -> flight.png
 ```
 
-Primjer izlaza (`make run` + `tools/plot.py`):
+## 3D simulator (`make fly`)
 
-![Demo misija](docs/flight.png)
+![3D viewer flying the demo mission](docs/viewer.png)
 
-## Struktura
-| Datoteka | Šta radi |
+`make fly` opens a window that runs the same `sim.c` + `ctrl.c` as the tests, in real time
+(1 kHz physics and control, 60 FPS drawing). You do not fly the motors directly: the keys move
+the **setpoint** (green sphere) and the cascade controller flies the quad there, exactly like
+in the closed-loop tests.
+
+The first `make fly` downloads [raylib](https://www.raylib.com/) 5.5 and builds it into `third_party/`
+(about 15 s, needs `curl`). On Ubuntu/WSL2 it also needs the X11/OpenGL headers:
+```bash
+sudo apt install build-essential curl libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+```
+On Windows 11 + WSL2 the window opens through WSLg, nothing else to set up.
+
+| Key | What it does |
 |---|---|
-| `src/vec3.h` | Vektor 3D, `clampf`, konstante |
-| `src/pid.[ch]` | PID: D na mjerenju, conditional-integration anti-windup |
-| `src/filter.[ch]` | LPF 1. reda, komplementarni filter, akcelerometar → roll/pitch |
-| `src/mixer.[ch]` | Quad-X mixer sa zasićenjem (prvo smanji authority, onda pomakni) |
-| `src/sim.[ch]` | Fizika kvadkoptera (potisak, momenti, lag motora, otpor, vjetar) + šumni IMU |
-| `src/ctrl.[ch]` | Estimator + kaskada: pozicija → brzina → nagib → kut → brzina rotacije → mixer |
-| `src/main.c` | Demo misija (polijetanje, kvadrat, okret, slijetanje), CSV na stdout |
-| `tests/` | `minitest.h` + testovi po modulu; `test_sim.c` ima zatvorenu petlju (hover, waypoint, vjetar, yaw, slijetanje) |
-| `tools/plot.py` | Graf iz `flight.csv` (pozicija, atituda, motori) |
-| `docs/flight.png` | Primjer grafa demo misije |
-| `TASKS.md` | **100 zadataka** za C i C++ (svaki je i GitHub issue) |
+| `T` / `L` | take off to 2 m / land |
+| `W` `A` `S` `D` | move the setpoint forward / left / back / right (relative to the nose) |
+| `R` / `F` | setpoint up / down |
+| `Q` / `E` | yaw left / right |
+| `M` | fly the demo mission (the same one as `make run`); any movement key takes over again |
+| `G` | wind on/off (constant 1.1 N push, ~11 % of the weight) |
+| `K` | kill motor M0 — the controller cannot handle it yet, that is T038 |
+| `B` | kick: random rotation, watch the rate loop catch it |
+| `Space` | pause |
+| `-` / `+` | slower / faster simulated time (x0.125 … x8) |
+| `Backspace` | reset |
+| `C` | camera: chase (turns with the quad) / free |
+| right mouse drag, arrow keys, wheel | orbit and zoom the camera |
+| `H` | show/hide the key help |
+| `Esc` | quit |
 
-## Konvencije (bitno za sve zadatke)
-- Svijet: x, y horizontalno, **z gore**. Tijelo: **x naprijed, y lijevo, z gore**.
-- Roll oko x: pozitivan = desna strana dolje → leti desno. Pitch oko y: pozitivan = nos dolje → leti naprijed. Yaw oko z.
-- Motori (pogled odozgo): M0 prednji desni, M1 stražnji desni, M2 stražnji lijevi, M3 prednji lijevi.
-- Jedinice: SI (m, s, rad, N, kg). Komande motora su normalizirane [0,1].
+What you see:
+- **Quad**: red arms are the front, rotor discs go from grey to orange with the motor output, the yellow line is the total thrust (0.6 m = hover). It is drawn 2.5x larger than the simulated model so it stays visible.
+- **Blue tube**: the last 40 s of flight. **Purple**: the mission waypoints (orange = the current one).
+- **HUD**: position, velocity and setpoint, the true attitude next to the **estimated** one (watch the estimated yaw drift away from the true one, that is T019), and the four motor outputs with the hover line.
 
-## Poznata ograničenja (namjerna — to su zadaci)
-- Yaw se procjenjuje samo integracijom žiroskopa, pa polako "pliva" zbog biasa (nema magnetometra) → T019.
-- Akcelerometar u simulatoru mjeri samo smjer gravitacije, bez linearne akceleracije → T020, T017.
-- Aproksimacija malih kutova i bez žiroskopskog člana → T041, T042.
-- Pozicija/brzina su "savršen GPS" → T089.
+`./build/viewer --shot out.png [seconds]` flies the demo mission without a window and saves one frame (that is how `docs/viewer.png` was made).
 
-## Rad na zadacima
-- Svaki zadatak iz `TASKS.md` je GitHub issue s istim brojem: **T001 = #1, …, T100 = #100**.
-  Labele: jezik (`lang:C`, `lang:C++`), težina (`★ lagano`, `★★ srednje`, `★★★ teško`), `start-here` (plan za prva 2 tjedna), sekcija (`A-matematika` … `J-cpp`); milestone = sekcija.
-- Jedan zadatak = jedna grana, npr. `t013-biquad`, i jedan PR s `Closes #13` u opisu.
-- Kriterij *Done when* iz issuea pretvori u test u `tests/` prije nego zatvoriš issue.
-- Prije PR-a: `make test` i `make asan` moraju proći.
+### Plots instead (`make run`)
+`make run` flies the same demo mission headless and writes `flight.csv`; `tools/plot.py` turns it into:
+
+![Demo mission plot](docs/flight.png)
+
+## Layout
+| File | What it does |
+|---|---|
+| `src/vec3.h` | 3D vector, `clampf`, constants |
+| `src/pid.[ch]` | PID: derivative on measurement, conditional-integration anti-windup |
+| `src/filter.[ch]` | 1st-order LPF, complementary filter, accelerometer → roll/pitch |
+| `src/mixer.[ch]` | Quad-X mixer with saturation handling (first reduce authority, then shift) |
+| `src/sim.[ch]` | Quadcopter physics (thrust, torques, motor lag, drag, wind) + noisy IMU |
+| `src/ctrl.[ch]` | Estimator + cascade: position → velocity → tilt → angle → angular rate → mixer |
+| `src/mission.[ch]` | Waypoint list + setpoint generator, the built-in demo mission |
+| `src/main.c` | Headless demo: flies the mission, CSV on stdout |
+| `viewer/viewer.c` | Interactive 3D simulator (raylib) on top of the same code |
+| `tests/` | `minitest.h` + one test file per module; `test_sim.c` has the closed-loop tests (hover, waypoint, wind, yaw, landing) |
+| `tools/plot.py` | Plots `flight.csv` (position, attitude, motors) |
+| `docs/` | The images in this README |
+| `TASKS.md` | **100 tasks** in C and C++ (each one is also a GitHub issue) |
+
+## Conventions (they matter for every task)
+- World: x, y horizontal, **z up**. Body: **x forward, y left, z up**.
+- Roll about x: positive = right side down → flies to the right. Pitch about y: positive = nose down → flies forward. Yaw about z: positive = nose turns left.
+- Motors (top view): M0 front right, M1 rear right, M2 rear left, M3 front left. M0/M2 spin counter-clockwise, M1/M3 clockwise (seen from above).
+- Units: SI (m, s, rad, N, kg). Motor commands are normalized to [0,1].
+
+## Known limitations (on purpose — they are tasks)
+- Yaw is estimated only by integrating the gyro, so it slowly drifts because of the gyro bias (no magnetometer) → T019.
+- The simulated accelerometer only measures the direction of gravity, no linear acceleration → T020, T017.
+- Small-angle approximation and no gyroscopic term → T041, T042.
+- Position/velocity come from a "perfect GPS" → T089.
+
+## Working on the tasks
+- Every task in `TASKS.md` is a GitHub issue with the same number: **T001 = #1, …, T100 = #100**.
+  Labels: language (`lang:C`, `lang:C++`), difficulty (`★ easy`, `★★ medium`, `★★★ hard`), `start-here` (plan for the first 2 weeks), section (`A-math` … `J-cpp`); milestone = section.
+- One task = one branch, e.g. `t013-biquad`, and one PR with `Closes #13` in the description.
+- Turn the *Done when* criterion of the issue into a test in `tests/` before you close the issue.
+- Before a PR: `make test` and `make asan` must pass.
+
+```bash
+git switch main && git pull
+git switch -c t001-vec3
+# 1. write the test first: tests/test_vec3.c  (make test picks up every tests/test_*.c)
+# 2. implement until it passes:  src/vec3.h
+make test && make asan
+git add -A && git commit -m "T001: v3_normalize, v3_lerp, v3_project"
+git push -u origin t001-vec3
+gh pr create --title "T001: extend Vec3" --body "Closes #1"
+```

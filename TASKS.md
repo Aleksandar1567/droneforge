@@ -1,146 +1,146 @@
-# droneforge — 100 zadataka (C i C++)
+# droneforge — 100 tasks (C and C++)
 
-Oznake: **[C]** / **[C++]** jezik · ★ lagano · ★★ srednje · ★★★ teško.
-Svaki zadatak ima **Done when** — kriterij koji pretvaraš u test (`tests/test_*.c` ili `tests/test_*.cpp`).
-Preporučeni redoslijed: sekcije A → F su temelj, G–I su "pravi" sistemi, J je C++ arhitektura.
-Konvencije koordinata i znakova su u `README.md` i `src/mixer.h` — drži ih se kroz sve zadatke.
-
----
-
-## A. Matematika i osnove (10)
-
-- [ ] **T001** [C] ★ — `Vec3` proširi: `v3_normalize`, `v3_lerp`, `v3_project`. *Done when:* normalizacija nulte vektora ne daje NaN, a `|normalize(v)| == 1` za 1000 nasumičnih vektora.
-- [ ] **T002** [C] ★ — `wrap_pi(angle)` i `angle_diff(a,b)` (najkraća razlika kutova). *Done when:* `angle_diff(3.1, -3.1)` ≈ −0.083, a rezultat je uvijek u (−π, π].
-- [ ] **T003** [C] ★★ — `Mat3` (3×3) s množenjem, transponiranjem i determinantom. *Done when:* `R * R^T == I` za rotacijske matrice (tol 1e-5).
-- [ ] **T004** [C] ★★ — Rotacijska matrica iz Eulerovih kutova (ZYX) kao zasebna funkcija; zamijeni ručni račun u `sim.c`. *Done when:* svi postojeći testovi i dalje prolaze, a treći stupac matrice odgovara vektoru `up` iz `sim.c`.
-- [ ] **T005** [C] ★★ — Kvaternion: množenje, konjugat, normalizacija, rotacija vektora. *Done when:* rotacija za 90° oko z preslikava (1,0,0) u (0,1,0).
-- [ ] **T006** [C] ★★ — Pretvorbe Euler ↔ kvaternion ↔ matrica. *Done when:* round-trip greška < 1e-5 za 10 000 nasumičnih orijentacija (izbjegni gimbal lock ili ga testiraj posebno).
-- [ ] **T007** [C] ★★ — Fiksni zarez Q15.16 (`fx_mul`, `fx_div`, `fx_sin` preko tablice). *Done when:* greška u odnosu na `float` < 0.001 u opsegu [−100, 100].
-- [ ] **T008** [C] ★ — Makroi/funkcije `clamp`, `deadband`, `expo(x, k)`, `map_range`. *Done when:* testirani rubni slučajevi (`lo > hi` mora asertirati ili zamijeniti).
-- [ ] **T009** [C] ★★ — CRC-8 i CRC-16/CCITT (s tablicom i bez nje). *Done when:* poznati testni vektor `"123456789"` daje 0x29B1 (CCITT-FALSE) za obje implementacije.
-- [ ] **T010** [C] ★ — Biblioteka mjernih jedinica: stupnjevi↔radijani, m/s↔km/h, `g`↔m/s², mAh↔Ah. *Done when:* testovi za sve parove i za inverz.
-
-## B. Senzori i filteri (10)
-
-- [ ] **T011** [C] ★ — Pomični prosjek (ring buffer, O(1) po uzorku). *Done when:* rezultat jednak naivnom prosjeku zadnjih N uzoraka.
-- [ ] **T012** [C] ★★ — Medijan filter (N=3, 5) za izbacivanje "spikeova" s barometra. *Done when:* pojedinačni outlier od +100 m ne prolazi na izlaz.
-- [ ] **T013** [C] ★★ — Biquad filter (low-pass, high-pass) s koeficijentima iz cutoff frekvencije i Q. *Done when:* mjereno pojačanje na cutoffu ≈ −3 dB (±0.3 dB).
-- [ ] **T014** [C] ★★ — Notch filter za vibracije motora (centralna frekvencija konfigurabilna). *Done when:* sinus na centralnoj frekvenciji oslabljen > 30 dB, a sinus na 1/4 te frekvencije < 1 dB.
-- [ ] **T015** [C] ★★ — Kalibracija žiroskopa pri mirovanju (procjena biasa tijekom 2 s). *Done when:* u simulaciji s `gyro_bias` ≠ 0 ostatak biasa < 10 % polaznog.
-- [ ] **T016** [C] ★★★ — 1D Kalmanov filter za visinu (barometar + vertikalna akceleracija). *Done when:* RMS greška manja nego kod samog barometra na istom šumnom signalu.
-- [ ] **T017** [C] ★★★ — Mahony AHRS (kvaternion, PI korekcija iz akcelerometra). *Done when:* u simulaciji s linearnom akceleracijom greška nagiba manja nego kod `CompFilter`.
-- [ ] **T018** [C] ★★★ — Madgwick filter (gradient descent). *Done when:* konvergira iz početne greške od 90° u < 2 s.
-- [ ] **T019** [C] ★★★ — Magnetometar: kalibracija hard-iron/soft-iron (fit elipsoida ili min/max metoda) + ispravak yawa u estimatoru. *Done when:* yaw drift u `flight.csv` nestaje (|yaw| < 0.02 rad na kraju misije).
-- [ ] **T020** [C] ★★ — Realističniji IMU model u simulatoru: akcelerometar osjeća linearnu akceleraciju + vibracije. *Done when:* test pokazuje da `CompFilter` tada griješi (to je motivacija za T017).
-
-## C. Upravljanje (10)
-
-- [ ] **T021** [C] ★★ — PID s back-calculation anti-windupom (alternativa trenutnom conditional integration). *Done when:* usporedni test: manje prekoračenje nakon dugog zasićenja.
-- [ ] **T022** [C] ★★ — Feed-forward član u PID-u (`ff * setpoint_rate`). *Done when:* praćenje rampe ima manju stacionarnu grešku nego bez FF.
-- [ ] **T023** [C] ★★ — Filtriran D-član (LPF na derivaciji). *Done when:* uz šum na mjerenju izlaz regulatora ima < 30 % varijance u odnosu na neflitrirani D.
-- [ ] **T024** [C] ★★ — Generator trajektorije: trapezni profil brzine (ubrzanje, krstarenje, kočenje) umjesto `approach()` iz `main.c`. *Done when:* nikad ne premašuje `v_max`/`a_max`, stiže točno u cilj.
-- [ ] **T025** [C] ★★★ — Minimum-jerk trajektorija između dvije točke. *Done when:* početna/završna brzina i akceleracija = 0; jerk glatka.
-- [ ] **T026** [C] ★★ — "Rates" krivulje (expo + super rate, kao u Betaflightu) za RC ulaz. *Done when:* `rate(0)=0`, monotono rastuća, max = konfigurirana vrijednost.
-- [ ] **T027** [C] ★★★ — Auto-tune: relay metoda → Ziegler–Nichols gainovi za rate petlju u simulatoru. *Done when:* dobiveni gainovi daju stabilan odziv (nema oscilacija nakon 2 s).
-- [ ] **T028** [C] ★★ — Altitude hold iz barometra umjesto "perfektnog" `pos.z` (koristi T016). *Done when:* integracijski test lebdi unutar ±0.3 m uz šum barometra.
-- [ ] **T029** [C] ★★ — Kompenzacija pada napona baterije (throttle skaliranje s `V_ref/V_bat`). *Done when:* uz napon koji pada, visina lebdenja ostaje stabilna.
-- [ ] **T030** [C] ★★★ — LQR za kut+brzinu (jedna os), izračun pojačanja offline i ugradnja konstanti. *Done when:* odziv na skok kuta usporediv ili bolji od kaskadnog PID-a (mjeri settling time i overshoot).
-
-## D. Mixer i motori (10)
-
-- [ ] **T031** [C] ★★ — DShot150/300/600 enkoder (11-bit throttle + telemetry bit + CRC4) u 16-bitni okvir. *Done when:* poznati vektori; CRC je ispravan za sve vrijednosti 48..2047.
-- [ ] **T032** [C] ★★ — PWM/OneShot125 pretvorbe (µs ↔ [0,1]). *Done when:* round-trip greška < 1 µs.
-- [ ] **T033** [C] ★★ — Generički mixer s matricom `N×4` (roll, pitch, yaw, thrust po motoru) i konfiguracijama quad-X, quad-+, hex, octo. *Done when:* `mixer_quad_x` i generički mixer daju identičan izlaz za quad-X.
-- [ ] **T034** [C] ★★ — Linearizacija potiska (thrust ∝ ω² → komanda ∝ √thrust). *Done when:* u simulatoru s kvadratnim modelom motora odziv na throttle je linearan (R² > 0.99).
-- [ ] **T035** [C] ★★ — Nelinearni model motora u `sim.c` (potisak ∝ komanda², asimetrično ubrzanje/kočenje). *Done when:* kontroler i dalje stabilno leti (svi testovi prolaze, eventualno uz re-tuning).
-- [ ] **T036** [C] ★★ — Airmode: dopusti attitude authority i pri throttle ≈ 0. *Done when:* pri throttle 0 i roll komandi motori nisu svi 0.
-- [ ] **T037** [C] ★★ — Prioritet yawa: pod zasićenjem prvo žrtvuj yaw, zatim roll/pitch. *Done when:* test sa zasićenjem čuva roll/pitch razlike, a yaw smanjuje.
-- [ ] **T038** [C] ★★★ — Detekcija kvara motora (jedan motor na 0) + reakcija (npr. kontrolirani pad na 3 motora, yaw se ne kontrolira). *Done when:* simulirani kvar rezultira slijetanjem bez prevrtanja (|roll|,|pitch| < 1 rad).
-- [ ] **T039** [C] ★★ — Ograničenje brzine promjene motora (slew limiter). *Done when:* skok 0→1 raste najviše za `max_slew * dt` po koraku.
-- [ ] **T040** [C] ★★ — Testovi i vizualizacija "mixer authority": graf koliko roll/pitch/yaw momenta je dostupno po throttleu. *Done when:* skripta `tools/mixer_authority.py` crta graf iz CSV-a koji proizvodi C program.
-
-## E. Simulacija (10)
-
-- [ ] **T041** [C] ★★★ — Rigid-body dinamika s kvaternionima (bez small-angle aproksimacije). *Done when:* rezultati se poklapaju s trenutnom simulacijom za male kutove, a ispravno rade i pri 90° nagiba.
-- [ ] **T042** [C] ★★★ — Žiroskopski član `ω × Iω` u rotacijskoj dinamici. *Done when:* test s asimetričnim inercijama pokazuje očekivanu precesiju.
-- [ ] **T043** [C] ★★ — RK4 integrator (zamjena za semi-implicitni Euler). *Done when:* na slobodnom padu s otporom greška manja od Eulera pri dt = 10 ms.
-- [ ] **T044** [C] ★★ — Ground effect (povećanje potiska blizu tla) i kontakt s tlom s opruga-prigušivač modelom. *Done when:* slijetanje s 2 m/s ne "odbija" više od 5 cm.
-- [ ] **T045** [C] ★★★ — Vjetar: konstantan + Dryden turbulencija (filtrirani šum). *Done when:* statistika turbulencije (varijanca) odgovara parametru ±20 %.
-- [ ] **T046** [C] ★★ — Model baterije (napon pada s strujom i potrošenim mAh). *Done when:* nakon N mAh napon pada prema očekivanoj krivulji; testiran s T029.
-- [ ] **T047** [C] ★★★ — Allanova varijanca iz simuliranih gyro podataka (procijeni noise i bias instability). *Done when:* procijenjeni `gyro_noise` unutar 15 % zadanog.
-- [ ] **T048** [C] ★★ — Determinističko ponavljanje: isti seed → bit-identičan log. *Done when:* dva pokretanja daju identičan SHA-256 CSV-a.
-- [ ] **T049** [C] ★★ — Binarni logger (fiksni zapis, header s verzijom) + čitač. *Done when:* round-trip 1 milijun zapisa bez gubitka, a datoteka je > 3× manja od CSV-a.
-- [ ] **T050** [C] ★★ — Razdvoji korake: simulacija na 1 kHz, kontroler na 500 Hz, IMU na 1 kHz, GPS na 10 Hz (s kašnjenjem). *Done when:* integracijski testovi i dalje prolaze s višerazinskim taktom.
-
-## F. Testiranje i alati (10)
-
-- [ ] **T051** [C] ★★ — Property-based testovi: nasumični ulazi za mixer/PID/filtere (>10⁵ iteracija) uz invarijante. *Done when:* nema NaN/Inf ni izlaza van dozvoljenog raspona.
-- [ ] **T052** [C] ★★ — Fuzz (libFuzzer ili AFL++) za parser iz T072. *Done when:* 10 min fuzzanja bez crasha, ASan/UBSan čisti.
-- [ ] **T053** [C] ★★ — Golden-file regresija: `flight.csv` iz fiksnog seeda uspoređuje se s referentnim (uz toleranciju). *Done when:* `make regress` pada kad promijeniš gain.
-- [ ] **T054** [C] ★ — Pokrivenost koda: `make coverage` (gcov/lcov). *Done when:* izvještaj prikazuje ≥ 90 % linija za `src/`.
-- [ ] **T055** [C] ★★ — GitHub Actions: build + test + asan na gcc i clang. *Done when:* zelen CI na push-u.
-- [ ] **T056** [C] ★ — Statička analiza: `cppcheck` i `clang-tidy` u Makefileu. *Done when:* nula upozorenja na `src/`.
-- [ ] **T057** [C] ★★ — Benchmark: koliko µs traje jedan korak kontrolera (`clock_gettime`). *Done when:* ispis medijana i p99; cilj < 20 µs/korak na tvom računalu.
-- [ ] **T058** [C++] ★★ — Prebaci testove na Catch2 ili GoogleTest (C kod pozivaš preko `extern "C"`). *Done when:* svi dosadašnji testovi imaju C++ ekvivalent i prolaze.
-- [ ] **T059** [C] ★★★ — Mutation testing (ručno ili alatom): promijeni predznak u mixeru/PID-u i provjeri da barem jedan test padne. *Done when:* 100 % mutacija na `mixer.c` i `pid.c` je ubijeno.
-- [ ] **T060** [C] ★★★ — HIL stub: kontroler komunicira sa simulatorom preko pipe-a/socketa (odvojeni procesi). *Done when:* misija iz `main.c` daje isti rezultat kao u jednom procesu.
-
-## G. Embedded sistemski dio (10)
-
-- [ ] **T061** [C] ★★ — Cooperative scheduler: taskovi s periodom i prioritetom (1 kHz, 500 Hz, 100 Hz, 10 Hz). *Done when:* test broji pozive po taskovima u 10 s simuliranog vremena (±1 %).
-- [ ] **T062** [C] ★★ — Memory pool alokator fiksne veličine (bez `malloc` u letu). *Done when:* alokacija/oslobađanje O(1), ASan ne vidi curenja, iscrpljenje vraća `NULL`.
-- [ ] **T063** [C] ★★★ — Lock-free SPSC ring buffer s `<stdatomic.h>`. *Done when:* dvije niti prebace 10⁷ poruka bez gubitka i bez ponavljanja (TSan čist).
-- [ ] **T064** [C] ★★ — Konačni automat modova: DISARMED → ARMED → TAKEOFF → HOVER → MISSION → LAND → FAILSAFE. *Done when:* tablica prijelaza testirana, nedozvoljeni prijelazi odbijeni.
-- [ ] **T065** [C] ★★ — Arming provjere (nagib < 10°, napon > prag, kalibracija gotova, RC link živ). *Done when:* svaki uvjet zasebno blokira arming u testu.
-- [ ] **T066** [C] ★★ — Watchdog simulacija: ako petlja ne "nahrani" watchdog u 5 ms, motori idu u sigurno stanje. *Done when:* test s namjernim "zastojem" gasi motore.
-- [ ] **T067** [C] ★★ — Parametri (`param_get/set`) s CRC-om i verzijom, serijalizacija u binarnu datoteku. *Done when:* oštećen bajt u datoteci se detektira, a učitavaju se default vrijednosti.
-- [ ] **T068** [C] ★★ — CLI preko stdin/stdout (`set rate_roll.kp 0.06`, `get`, `save`, `arm`). *Done when:* skriptirani testovi mijenjaju gain i vide promjenu u odzivu.
-- [ ] **T069** [C] ★★ — Event queue (tipizirani događaji: LOW_BATT, RC_LOST, GPS_LOST) s handlerima. *Done when:* redoslijed i prioritet događaja deterministički.
-- [ ] **T070** [C] ★★★ — Statička analiza vremena izvođenja: izmjeri WCET svakog taska i dokaži da zbroj < period. *Done when:* skripta ispisuje iskorištenost CPU-a po tasku i pada ako > 70 %.
-
-## H. Komunikacija (10)
-
-- [ ] **T071** [C] ★★ — Vlastiti binarni protokol (MAVLink-lite): `0xFE | len | seq | msgid | payload | crc16`. *Done when:* pack/unpack round-trip za sve poruke.
-- [ ] **T072** [C] ★★★ — Parser kao konačni automat (bajt po bajt) otporan na šum i resync. *Done when:* ubacivanje smeća usred toka ne ruši parser i sljedeći ispravan paket prolazi.
-- [ ] **T073** [C] ★★ — Telemetrija: poruke ATTITUDE, POSITION, BATTERY, STATUS na 10–50 Hz. *Done when:* ground-station čitač rekonstruira putanju iz toka.
-- [ ] **T074** [C] ★★ — UDP veza simulator ↔ ground station (`sendto`/`recvfrom`). *Done when:* gubitak 10 % paketa (ubaci namjerno) ne ruši vezu.
-- [ ] **T075** [C] ★★ — Ground-station CLI koji prikazuje live status (ASCII HUD). *Done when:* prikazuje visinu, mod, bateriju i atitudu uživo.
-- [ ] **T076** [C] ★★ — SBUS dekoder (25 bajtova, 16 kanala × 11 bit, failsafe flag). *Done when:* poznati vektor daje očekivane kanale.
-- [ ] **T077** [C] ★★ — CRSF dekoder (CRC8 DVB-S2, tip 0x16 RC channels). *Done when:* testni okvir dekodiran ispravno, krivi CRC odbačen.
-- [ ] **T078** [C] ★★ — Mapiranje RC kanala → setpointi (throttle, roll, pitch, yaw, mod switch) s deadbandom i expo. *Done when:* centar štapa daje 0 setpoint.
-- [ ] **T079** [C] ★★ — Detekcija gubitka veze + failsafe (nakon 500 ms: lebdi, nakon 5 s: vrati se kući i sleti). *Done when:* simulirani prekid linka izaziva točno taj slijed.
-- [ ] **T080** [C] ★★★ — Šifriranje/autentikacija paketa (HMAC-SHA256 ili ChaCha20-Poly1305 iz male biblioteke). *Done when:* izmijenjen paket se odbija, replay (isti seq) se odbija.
-
-## I. Navigacija i autonomija (10)
-
-- [ ] **T081** [C] ★★ — NMEA parser (`$GPGGA`, `$GPRMC`) s provjerom checksuma. *Done when:* valjani primjeri parsirani, kriv checksum odbačen.
-- [ ] **T082** [C] ★★ — Pretvorba lat/lon/alt → lokalni ENU (ravninska aproksimacija i ECEF). *Done when:* udaljenost 100 m sjeverno daje y ≈ 100 m (±0.1 m).
-- [ ] **T083** [C] ★★ — Izvršitelj misije: lista waypointova iz tekstualne datoteke (`x y z yaw hold`). *Done when:* `main.c` čita misiju iz datoteke umjesto ugrađenog niza.
-- [ ] **T084** [C] ★★ — Geofence (cilindar + poligon): zabrani izlazak, reakcija = lebdi/RTH. *Done when:* waypoint izvan ograde je odbijen, a let prema van zaustavljen.
-- [ ] **T085** [C] ★★ — Return-to-home: penjanje na sigurnu visinu, povratak, slijetanje. *Done when:* test iz 50 m udaljenosti sleti < 1 m od home točke.
-- [ ] **T086** [C] ★★★ — Pure pursuit / carrot following za glatko praćenje poligonalne putanje. *Done when:* poprečna greška (cross-track) < 0.3 m na kvadratu 10×10 m.
-- [ ] **T087** [C] ★★★ — Izbjegavanje prepreka metodom potencijalnih polja (kružne prepreke u 2D). *Done when:* put uspješno zaobilazi prepreku između start i cilj, bez sudara.
-- [ ] **T088** [C] ★★★ — A* planiranje na 2D rešetki (occupancy grid). *Done when:* nalazi optimalan put na zadanim labirintima i javlja "nema puta" kad ga nema.
-- [ ] **T089** [C] ★★★ — EKF za poziciju/brzinu (GPS 10 Hz + IMU 1 kHz, GPS šum i kašnjenje). *Done when:* RMS greška pozicije < 50 % od sirovog GPS-a.
-- [ ] **T090** [C] ★★★ — Precizno slijetanje na marker: simuliraj kameru koja vraća pomak markera u pikselima, regulator ga centrira. *Done when:* slijetanje unutar 10 cm od markera u 20 od 20 pokušaja (različiti seedovi).
-
-## J. C++ arhitektura (10)
-
-- [ ] **T091** [C++] ★★ — RAII omotač oko C biblioteke (`class Sim`, `class Controller`) bez kopiranja C koda. *Done when:* ASan čist, nema ručnih `free`/`reset` u korisničkom kodu.
-- [ ] **T092** [C++] ★★ — `template <size_t N> struct Vec` i `Matrix<R,C>` s `constexpr` operacijama. *Done when:* `static_assert` provjere na compile-timeu (npr. `Matrix<3,3>::identity() * v == v`).
-- [ ] **T093** [C++] ★★ — Jake jedinice (strong types): `Meters`, `Radians`, `Seconds`, `MetersPerSecond`. *Done when:* `Meters + Seconds` se ne kompajlira (test preko `static_assert(!std::is_invocable_v<...>)`).
-- [ ] **T094** [C++] ★★ — Automat modova s `std::variant` + `std::visit` umjesto `switch`. *Done when:* ponašanje identično C verziji iz T064 (isti test-vektori).
-- [ ] **T095** [C++] ★★★ — Sučelja kao koncepti (C++20): `Estimator`, `Controller`, `MotorModel` — zamjenjive implementacije. *Done when:* ista misija radi s `CompFilter` i s Mahonyjem bez izmjene kontrolera.
-- [ ] **T096** [C++] ★★★ — EKF s Eigenom (matrice stanja, Jacobijani), usporedi s tvojim C EKF-om iz T089. *Done when:* rezultati se poklapaju do 1e-4 na istim podacima.
-- [ ] **T097** [C++] ★★★ — Višenitna simulacija: simulator, kontroler i logger u zasebnim `std::jthread`ovima s SPSC redom. *Done when:* TSan čist; izlaz jednak jednonitnoj verziji.
-- [ ] **T098** [C++] ★★ — Python bindings (pybind11) za `Sim` i `Controller` + test u `pytest`. *Done when:* iz Pythona pokreneš misiju i crtaš rezultat bez CSV-a.
-- [ ] **T099** [C++] ★★ — Benchmark C vs C++ (Google Benchmark): isti korak kontrolera, mjeri overhead apstrakcija. *Done when:* razlika dokumentirana; cilj < 5 % overheada uz `-O2`.
-- [ ] **T100** [C++] ★★★ — Plugin arhitektura: kontroler kao dinamička biblioteka (`dlopen`) s C ABI-jem i C++ omotačem. *Done when:* mijenjaš gainove/algoritam bez ponovnog kompajliranja glavnog programa.
+Tags: **[C]** / **[C++]** language · ★ easy · ★★ medium · ★★★ hard.
+Every task has a **Done when** — a criterion you turn into a test (`tests/test_*.c` or `tests/test_*.cpp`).
+Recommended order: sections A → F are the foundation, G–I are the "real" systems, J is C++ architecture.
+Coordinate and sign conventions are in `README.md` and `src/mixer.h` — stick to them in every task.
 
 ---
 
-### Prijedlog redoslijeda za prvih 2 tjedna
-1. **T001–T004, T008, T011, T013, T021–T024** — nadogradnja matematike i regulatora na postojećem kodu.
-2. **T041, T043, T048, T053** — realističniji simulator + deterministična regresija.
-3. **T061, T064, T065, T071, T072** — sistemski dio: scheduler, modovi, protokol.
-4. **T091–T095** — prvi C++ sloj nad onim što već radi.
+## A. Math and basics (10)
+
+- [ ] **T001** [C] ★ — Extend `Vec3`: `v3_normalize`, `v3_lerp`, `v3_project`. *Done when:* normalizing the zero vector does not give NaN, and `|normalize(v)| == 1` for 1000 random vectors.
+- [ ] **T002** [C] ★ — `wrap_pi(angle)` and `angle_diff(a,b)` (shortest difference between two angles). *Done when:* `angle_diff(3.1, -3.1)` ≈ −0.083, and the result is always in (−π, π].
+- [ ] **T003** [C] ★★ — `Mat3` (3×3) with multiplication, transpose and determinant. *Done when:* `R * R^T == I` for rotation matrices (tol 1e-5).
+- [ ] **T004** [C] ★★ — Rotation matrix from Euler angles (ZYX) as a separate function; replace the hand-written math in `sim.c`. *Done when:* all existing tests still pass, and the third column of the matrix matches the `up` vector in `sim.c`.
+- [ ] **T005** [C] ★★ — Quaternion: multiplication, conjugate, normalization, rotating a vector. *Done when:* a 90° rotation about z maps (1,0,0) to (0,1,0).
+- [ ] **T006** [C] ★★ — Conversions Euler ↔ quaternion ↔ matrix. *Done when:* round-trip error < 1e-5 for 10 000 random orientations (avoid gimbal lock or test it separately).
+- [ ] **T007** [C] ★★ — Fixed point Q15.16 (`fx_mul`, `fx_div`, table-based `fx_sin`). *Done when:* error compared to `float` < 0.001 in the range [−100, 100].
+- [ ] **T008** [C] ★ — Macros/functions `clamp`, `deadband`, `expo(x, k)`, `map_range`. *Done when:* edge cases are tested (`lo > hi` must assert or swap).
+- [ ] **T009** [C] ★★ — CRC-8 and CRC-16/CCITT (with and without a lookup table). *Done when:* the standard test vector `"123456789"` gives 0x29B1 (CCITT-FALSE) for both implementations.
+- [ ] **T010** [C] ★ — Unit conversion library: degrees↔radians, m/s↔km/h, `g`↔m/s², mAh↔Ah. *Done when:* tests for every pair and its inverse.
+
+## B. Sensors and filters (10)
+
+- [ ] **T011** [C] ★ — Moving average (ring buffer, O(1) per sample). *Done when:* the result equals a naive average of the last N samples.
+- [ ] **T012** [C] ★★ — Median filter (N=3, 5) to remove barometer spikes. *Done when:* a single +100 m outlier does not reach the output.
+- [ ] **T013** [C] ★★ — Biquad filter (low-pass, high-pass) with coefficients computed from the cutoff frequency and Q. *Done when:* measured gain at the cutoff ≈ −3 dB (±0.3 dB).
+- [ ] **T014** [C] ★★ — Notch filter for motor vibrations (configurable center frequency). *Done when:* a sine at the center frequency is attenuated by > 30 dB, and a sine at 1/4 of that frequency by < 1 dB.
+- [ ] **T015** [C] ★★ — Gyro calibration at rest (bias estimate over 2 s). *Done when:* in a simulation with `gyro_bias` ≠ 0 the remaining bias is < 10 % of the original.
+- [ ] **T016** [C] ★★★ — 1D Kalman filter for altitude (barometer + vertical acceleration). *Done when:* RMS error is lower than with the barometer alone on the same noisy signal.
+- [ ] **T017** [C] ★★★ — Mahony AHRS (quaternion, PI correction from the accelerometer). *Done when:* in a simulation with linear acceleration the tilt error is smaller than with `CompFilter`.
+- [ ] **T018** [C] ★★★ — Madgwick filter (gradient descent). *Done when:* it converges from a 90° initial error in < 2 s.
+- [ ] **T019** [C] ★★★ — Magnetometer: hard-iron/soft-iron calibration (ellipsoid fit or min/max method) + yaw correction in the estimator. *Done when:* the yaw drift in `flight.csv` disappears (|yaw| < 0.02 rad at the end of the mission).
+- [ ] **T020** [C] ★★ — More realistic IMU model in the simulator: the accelerometer feels linear acceleration + vibrations. *Done when:* a test shows that `CompFilter` then gets the attitude wrong (this is the motivation for T017).
+
+## C. Control (10)
+
+- [ ] **T021** [C] ★★ — PID with back-calculation anti-windup (an alternative to the current conditional integration). *Done when:* comparison test: less overshoot after a long saturation.
+- [ ] **T022** [C] ★★ — Feed-forward term in the PID (`ff * setpoint_rate`). *Done when:* tracking a ramp has a smaller steady-state error than without FF.
+- [ ] **T023** [C] ★★ — Filtered D term (LPF on the derivative). *Done when:* with measurement noise the controller output has < 30 % of the variance it has with an unfiltered D.
+- [ ] **T024** [C] ★★ — Trajectory generator: trapezoidal velocity profile (accelerate, cruise, brake) instead of `approach()` in `src/mission.c`. *Done when:* it never exceeds `v_max`/`a_max` and arrives exactly at the target.
+- [ ] **T025** [C] ★★★ — Minimum-jerk trajectory between two points. *Done when:* initial/final velocity and acceleration = 0; smooth jerk.
+- [ ] **T026** [C] ★★ — "Rates" curves (expo + super rate, like in Betaflight) for RC input. *Done when:* `rate(0)=0`, monotonically increasing, max = configured value.
+- [ ] **T027** [C] ★★★ — Auto-tune: relay method → Ziegler–Nichols gains for the rate loop in the simulator. *Done when:* the resulting gains give a stable response (no oscillation after 2 s).
+- [ ] **T028** [C] ★★ — Altitude hold from the barometer instead of the "perfect" `pos.z` (uses T016). *Done when:* an integration test hovers within ±0.3 m with barometer noise.
+- [ ] **T029** [C] ★★ — Battery voltage sag compensation (throttle scaling by `V_ref/V_bat`). *Done when:* with a dropping voltage the hover altitude stays stable.
+- [ ] **T030** [C] ★★★ — LQR for angle+rate (one axis), gains computed offline and embedded as constants. *Done when:* the response to an angle step is comparable to or better than the cascaded PID (measure settling time and overshoot).
+
+## D. Mixer and motors (10)
+
+- [ ] **T031** [C] ★★ — DShot150/300/600 encoder (11-bit throttle + telemetry bit + CRC4) into a 16-bit frame. *Done when:* known vectors pass; the CRC is correct for all values 48..2047.
+- [ ] **T032** [C] ★★ — PWM/OneShot125 conversions (µs ↔ [0,1]). *Done when:* round-trip error < 1 µs.
+- [ ] **T033** [C] ★★ — Generic mixer with an `N×4` matrix (roll, pitch, yaw, thrust per motor) and quad-X, quad-+, hex, octo configurations. *Done when:* `mixer_quad_x` and the generic mixer give identical output for quad-X.
+- [ ] **T034** [C] ★★ — Thrust linearization (thrust ∝ ω² → command ∝ √thrust). *Done when:* in a simulator with a quadratic motor model the throttle response is linear (R² > 0.99).
+- [ ] **T035** [C] ★★ — Nonlinear motor model in `sim.c` (thrust ∝ command², asymmetric spin-up/spin-down). *Done when:* the controller still flies stably (all tests pass, re-tuning allowed).
+- [ ] **T036** [C] ★★ — Airmode: keep attitude authority even at throttle ≈ 0. *Done when:* at throttle 0 with a roll command, not all motors are 0.
+- [ ] **T037** [C] ★★ — Yaw priority: under saturation sacrifice yaw first, then roll/pitch. *Done when:* a saturation test preserves the roll/pitch differences and reduces yaw.
+- [ ] **T038** [C] ★★★ — Motor failure detection (one motor at 0) + reaction (e.g. controlled descent on 3 motors, yaw left uncontrolled). *Done when:* a simulated failure ends in a landing without flipping over (|roll|,|pitch| < 1 rad).
+- [ ] **T039** [C] ★★ — Motor slew-rate limiter. *Done when:* a 0→1 step rises by at most `max_slew * dt` per step.
+- [ ] **T040** [C] ★★ — Tests and visualization of "mixer authority": a plot of how much roll/pitch/yaw torque is available at each throttle. *Done when:* the script `tools/mixer_authority.py` plots it from a CSV produced by a C program.
+
+## E. Simulation (10)
+
+- [ ] **T041** [C] ★★★ — Rigid-body dynamics with quaternions (no small-angle approximation). *Done when:* results match the current simulation for small angles, and it also works correctly at 90° tilt.
+- [ ] **T042** [C] ★★★ — Gyroscopic term `ω × Iω` in the rotational dynamics. *Done when:* a test with asymmetric inertias shows the expected precession.
+- [ ] **T043** [C] ★★ — RK4 integrator (replacement for semi-implicit Euler). *Done when:* in free fall with drag the error is smaller than Euler's at dt = 10 ms.
+- [ ] **T044** [C] ★★ — Ground effect (more thrust near the ground) and ground contact with a spring-damper model. *Done when:* a landing at 2 m/s does not "bounce" more than 5 cm.
+- [ ] **T045** [C] ★★★ — Wind: constant + Dryden turbulence (filtered noise). *Done when:* turbulence statistics (variance) match the parameter within ±20 %.
+- [ ] **T046** [C] ★★ — Battery model (voltage drops with current and consumed mAh). *Done when:* after N mAh the voltage follows the expected curve; tested together with T029.
+- [ ] **T047** [C] ★★★ — Allan variance from simulated gyro data (estimate noise and bias instability). *Done when:* the estimated `gyro_noise` is within 15 % of the configured value.
+- [ ] **T048** [C] ★★ — Deterministic replay: same seed → bit-identical log. *Done when:* two runs give the same SHA-256 of the CSV.
+- [ ] **T049** [C] ★★ — Binary logger (fixed-size records, header with a version) + reader. *Done when:* round-trip of 1 million records without loss, and the file is > 3× smaller than the CSV.
+- [ ] **T050** [C] ★★ — Separate rates: simulation at 1 kHz, controller at 500 Hz, IMU at 1 kHz, GPS at 10 Hz (with delay). *Done when:* the integration tests still pass with the multi-rate loop.
+
+## F. Testing and tools (10)
+
+- [ ] **T051** [C] ★★ — Property-based tests: random inputs for mixer/PID/filters (>10⁵ iterations) with invariants. *Done when:* no NaN/Inf and no outputs outside the allowed range.
+- [ ] **T052** [C] ★★ — Fuzzing (libFuzzer or AFL++) for the parser from T072. *Done when:* 10 min of fuzzing without a crash, ASan/UBSan clean.
+- [ ] **T053** [C] ★★ — Golden-file regression: `flight.csv` from a fixed seed is compared to a reference (with a tolerance). *Done when:* `make regress` fails when you change a gain.
+- [ ] **T054** [C] ★ — Code coverage: `make coverage` (gcov/lcov). *Done when:* the report shows ≥ 90 % line coverage for `src/`.
+- [ ] **T055** [C] ★★ — GitHub Actions: build + test + asan with gcc and clang. *Done when:* CI is green on push.
+- [ ] **T056** [C] ★ — Static analysis: `cppcheck` and `clang-tidy` in the Makefile. *Done when:* zero warnings in `src/`.
+- [ ] **T057** [C] ★★ — Benchmark: how many µs one controller step takes (`clock_gettime`). *Done when:* it prints the median and p99; target < 20 µs/step on your machine.
+- [ ] **T058** [C++] ★★ — Move the tests to Catch2 or GoogleTest (call the C code through `extern "C"`). *Done when:* every existing test has a C++ equivalent and passes.
+- [ ] **T059** [C] ★★★ — Mutation testing (by hand or with a tool): flip a sign in the mixer/PID and check that at least one test fails. *Done when:* 100 % of the mutations in `mixer.c` and `pid.c` are killed.
+- [ ] **T060** [C] ★★★ — HIL stub: the controller talks to the simulator over a pipe/socket (separate processes). *Done when:* the mission from `main.c` gives the same result as in a single process.
+
+## G. Embedded systems (10)
+
+- [ ] **T061** [C] ★★ — Cooperative scheduler: tasks with a period and priority (1 kHz, 500 Hz, 100 Hz, 10 Hz). *Done when:* a test counts the calls per task over 10 s of simulated time (±1 %).
+- [ ] **T062** [C] ★★ — Fixed-size memory pool allocator (no `malloc` in flight). *Done when:* O(1) alloc/free, ASan sees no leaks, exhaustion returns `NULL`.
+- [ ] **T063** [C] ★★★ — Lock-free SPSC ring buffer with `<stdatomic.h>`. *Done when:* two threads pass 10⁷ messages without loss or duplication (TSan clean).
+- [ ] **T064** [C] ★★ — Flight-mode state machine: DISARMED → ARMED → TAKEOFF → HOVER → MISSION → LAND → FAILSAFE. *Done when:* the transition table is tested and illegal transitions are rejected.
+- [ ] **T065** [C] ★★ — Arming checks (tilt < 10°, voltage > threshold, calibration done, RC link alive). *Done when:* in a test, each condition on its own blocks arming.
+- [ ] **T066** [C] ★★ — Watchdog simulation: if the loop does not "feed" the watchdog within 5 ms, the motors go to a safe state. *Done when:* a test with an intentional "stall" shuts the motors down.
+- [ ] **T067** [C] ★★ — Parameters (`param_get/set`) with a CRC and a version, serialized to a binary file. *Done when:* a corrupted byte in the file is detected and the default values are loaded.
+- [ ] **T068** [C] ★★ — CLI over stdin/stdout (`set rate_roll.kp 0.06`, `get`, `save`, `arm`). *Done when:* scripted tests change a gain and see the change in the response.
+- [ ] **T069** [C] ★★ — Event queue (typed events: LOW_BATT, RC_LOST, GPS_LOST) with handlers. *Done when:* event order and priority are deterministic.
+- [ ] **T070** [C] ★★★ — Timing analysis: measure the WCET of every task and show that their sum < period. *Done when:* a script prints the CPU utilization per task and fails if it is > 70 %.
+
+## H. Communication (10)
+
+- [ ] **T071** [C] ★★ — Custom binary protocol (MAVLink-lite): `0xFE | len | seq | msgid | payload | crc16`. *Done when:* pack/unpack round-trip for every message.
+- [ ] **T072** [C] ★★★ — Parser as a byte-by-byte state machine, robust to noise and able to resync. *Done when:* garbage injected mid-stream does not break the parser and the next valid packet gets through.
+- [ ] **T073** [C] ★★ — Telemetry: ATTITUDE, POSITION, BATTERY, STATUS messages at 10–50 Hz. *Done when:* a ground-station reader reconstructs the flight path from the stream.
+- [ ] **T074** [C] ★★ — UDP link simulator ↔ ground station (`sendto`/`recvfrom`). *Done when:* 10 % packet loss (injected on purpose) does not break the link.
+- [ ] **T075** [C] ★★ — Ground-station CLI that shows the live status (ASCII HUD). *Done when:* it shows altitude, mode, battery and attitude live.
+- [ ] **T076** [C] ★★ — SBUS decoder (25 bytes, 16 channels × 11 bit, failsafe flag). *Done when:* a known vector gives the expected channels.
+- [ ] **T077** [C] ★★ — CRSF decoder (CRC8 DVB-S2, type 0x16 RC channels). *Done when:* a test frame is decoded correctly and a bad CRC is rejected.
+- [ ] **T078** [C] ★★ — Mapping RC channels → setpoints (throttle, roll, pitch, yaw, mode switch) with deadband and expo. *Done when:* a centered stick gives a 0 setpoint.
+- [ ] **T079** [C] ★★ — Link-loss detection + failsafe (after 500 ms: hover, after 5 s: return home and land). *Done when:* a simulated link drop triggers exactly this sequence.
+- [ ] **T080** [C] ★★★ — Packet encryption/authentication (HMAC-SHA256 or ChaCha20-Poly1305 from a small library). *Done when:* a modified packet is rejected and a replay (same seq) is rejected.
+
+## I. Navigation and autonomy (10)
+
+- [ ] **T081** [C] ★★ — NMEA parser (`$GPGGA`, `$GPRMC`) with checksum verification. *Done when:* valid examples are parsed and a bad checksum is rejected.
+- [ ] **T082** [C] ★★ — Conversion lat/lon/alt → local ENU (flat-earth approximation and ECEF). *Done when:* a point 100 m north gives y ≈ 100 m (±0.1 m).
+- [ ] **T083** [C] ★★ — Mission executor: a list of waypoints from a text file (`x y z yaw hold`). *Done when:* `main.c` and the viewer read the mission from a file instead of the built-in `demo_mission` array.
+- [ ] **T084** [C] ★★ — Geofence (cylinder + polygon): do not let the drone leave it, reaction = hover/RTH. *Done when:* a waypoint outside the fence is rejected, and flying outward is stopped.
+- [ ] **T085** [C] ★★ — Return-to-home: climb to a safe altitude, fly back, land. *Done when:* a test starting 50 m away lands < 1 m from the home point.
+- [ ] **T086** [C] ★★★ — Pure pursuit / carrot following for smooth tracking of a polygonal path. *Done when:* cross-track error < 0.3 m on a 10×10 m square.
+- [ ] **T087** [C] ★★★ — Obstacle avoidance with potential fields (circular obstacles in 2D). *Done when:* the path goes around an obstacle between start and goal without a collision.
+- [ ] **T088** [C] ★★★ — A* planning on a 2D grid (occupancy grid). *Done when:* it finds the optimal path on the given mazes and reports "no path" when there is none.
+- [ ] **T089** [C] ★★★ — EKF for position/velocity (GPS 10 Hz + IMU 1 kHz, GPS noise and delay). *Done when:* position RMS error < 50 % of the raw GPS error.
+- [ ] **T090** [C] ★★★ — Precision landing on a marker: simulate a camera that returns the marker offset in pixels, and a controller that centers it. *Done when:* it lands within 10 cm of the marker in 20 out of 20 runs (different seeds).
+
+## J. C++ architecture (10)
+
+- [ ] **T091** [C++] ★★ — RAII wrapper around the C library (`class Sim`, `class Controller`) without copying the C code. *Done when:* ASan clean, no manual `free`/`reset` in user code.
+- [ ] **T092** [C++] ★★ — `template <size_t N> struct Vec` and `Matrix<R,C>` with `constexpr` operations. *Done when:* `static_assert` checks pass at compile time (e.g. `Matrix<3,3>::identity() * v == v`).
+- [ ] **T093** [C++] ★★ — Strong unit types: `Meters`, `Radians`, `Seconds`, `MetersPerSecond`. *Done when:* `Meters + Seconds` does not compile (tested via `static_assert(!std::is_invocable_v<...>)`).
+- [ ] **T094** [C++] ★★ — Mode state machine with `std::variant` + `std::visit` instead of `switch`. *Done when:* behavior is identical to the C version from T064 (same test vectors).
+- [ ] **T095** [C++] ★★★ — Interfaces as concepts (C++20): `Estimator`, `Controller`, `MotorModel` — swappable implementations. *Done when:* the same mission runs with `CompFilter` and with Mahony without changing the controller.
+- [ ] **T096** [C++] ★★★ — EKF with Eigen (state matrices, Jacobians); compare it with your C EKF from T089. *Done when:* results match to 1e-4 on the same data.
+- [ ] **T097** [C++] ★★★ — Multithreaded simulation: simulator, controller and logger in separate `std::jthread`s with an SPSC queue. *Done when:* TSan clean; output identical to the single-threaded version.
+- [ ] **T098** [C++] ★★ — Python bindings (pybind11) for `Sim` and `Controller` + a `pytest` test. *Done when:* you run a mission from Python and plot the result without a CSV.
+- [ ] **T099** [C++] ★★ — Benchmark C vs C++ (Google Benchmark): the same controller step, measure the overhead of the abstractions. *Done when:* the difference is documented; target < 5 % overhead with `-O2`.
+- [ ] **T100** [C++] ★★★ — Plugin architecture: the controller as a dynamic library (`dlopen`) with a C ABI and a C++ wrapper. *Done when:* you can change gains/algorithm without recompiling the main program.
+
+---
+
+### Suggested order for the first 2 weeks
+1. **T001–T004, T008, T011, T013, T021–T024** — upgrade the math and the controllers on top of the existing code.
+2. **T041, T043, T048, T053** — a more realistic simulator + deterministic regression.
+3. **T061, T064, T065, T071, T072** — the systems part: scheduler, modes, protocol.
+4. **T091–T095** — a first C++ layer over what already works.
