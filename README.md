@@ -14,7 +14,7 @@ python3 tools/plot.py flight.csv   # (needs matplotlib) -> flight.png
 
 ## 3D simulator (`make fly`)
 
-![3D viewer flying the demo mission](docs/viewer.png)
+![3D viewer flying the demo mission (2x speed)](docs/viewer.gif)
 
 `make fly` opens a window that runs the same `sim.c` + `ctrl.c` as the tests, in real time
 (1 kHz physics and control, 60 FPS drawing). You do not fly the motors directly: the keys move
@@ -51,7 +51,9 @@ What you see:
 - **Blue tube**: the last 40 s of flight. **Purple**: the mission waypoints (orange = the current one).
 - **HUD**: position, velocity and setpoint, the true attitude next to the **estimated** one (watch the estimated yaw drift away from the true one, that is T019), and the four motor outputs with the hover line.
 
-`./build/viewer --shot out.png [seconds]` flies the demo mission without a window and saves one frame (that is how `docs/viewer.png` was made).
+Without a window: `./build/viewer --shot out.png [seconds]` saves one frame of the demo mission, and
+`tools/make_gif.sh` records the whole mission as the GIF above (needs `ffmpeg`). Re-record it when
+your changes make the quad fly differently.
 
 ### Plots instead (`make run`)
 `make run` flies the same demo mission headless and writes `flight.csv`; `tools/plot.py` turns it into:
@@ -72,7 +74,8 @@ What you see:
 | `viewer/viewer.c` | Interactive 3D simulator (raylib) on top of the same code |
 | `tests/` | `minitest.h` + one test file per module; `test_sim.c` has the closed-loop tests (hover, waypoint, wind, yaw, landing) |
 | `tools/plot.py` | Plots `flight.csv` (position, attitude, motors) |
-| `docs/` | The images in this README |
+| `tools/make_gif.sh` | Records the demo mission in the viewer as `docs/viewer.gif` |
+| `docs/` | The GIF and the plot in this README |
 | `TASKS.md` | **100 tasks** in C and C++ (each one is also a GitHub issue) |
 
 ## Conventions (they matter for every task)

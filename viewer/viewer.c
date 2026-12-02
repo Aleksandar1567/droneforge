@@ -4,6 +4,7 @@
  *
  *   ./build/viewer                          interactive window (press H for the keys)
  *   ./build/viewer --shot out.png [sec]     fly the demo mission for <sec> s, save one frame, exit
+ *   ./build/viewer --frames dir [sec]       same, but save a frame every 0.1 s (for tools/make_gif.sh)
  *
  * Coordinates: the simulator uses x forward, y left, z UP; raylib uses y UP.
  * Every point goes through to_rl() right before it is drawn.
@@ -439,51 +440,82 @@ static void draw_frame(const App *a) {
     draw_hud(a);
 }
 
-/* --shot: fly the demo mission without a visible window and save one frame as PNG */
-static int save_shot(App *a, const char *path, float seconds) {
-    a->mode = MODE_MISSION;
-    mission_init(&a->mission, demo_mission, demo_mission_len);
-    for (long i = 0, n = (long)(seconds / DT); i < n; i++) sim_tick(a);
+/* ------------------------------------------- offline modes (--shot, --frames) */
 
-    /* fixed camera behind the quad (north-east of the square), looking back over the flown path */
-    a->chase = 0;
-    a->cam_yaw = 0.0f;
-    a->cam_az = -2.27f;
-    a->cam_el = 0.55f;
-    a->cam_dist = 9.5f;
-    a->cam_target = v3(3.0f, 3.0f, 4.5f);
-    camera_place(a);
-    a->show_help = 0;
-
-    RenderTexture2D rt = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
+/* draw the current state into an image instead of the window */
+static Image render_image(const App *a, RenderTexture2D rt) {
     BeginTextureMode(rt);
     draw_frame(a);
     EndTextureMode();
     Image img = LoadImageFromTexture(rt.texture);
     ImageFlipVertical(&img);                            /* OpenGL textures are stored upside down */
     ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8); /* drop alpha, the panels are translucent */
+    return img;
+}
+
+/* demo mission + fixed camera north-east of the mission square, looking back over the whole path */
+static void offline_setup(App *a) {
+    a->mode = MODE_MISSION;
+    mission_init(&a->mission, demo_mission, demo_mission_len);
+    a->show_help = 0;
+    a->chase = 0;
+    a->cam_yaw = 0.0f;
+    a->cam_az = -2.27f;
+    a->cam_el = 0.55f;
+    a->cam_dist = 9.5f;
+    a->cam_target = v3(3.0f, 3.0f, 4.5f);              /* the middle of the mission square */
+    camera_place(a);
+}
+
+/* --shot: fly the demo mission for `seconds` and save the last frame as an image */
+static int save_shot(App *a, RenderTexture2D rt, const char *path, float seconds) {
+    offline_setup(a);
+    for (long i = 0, n = (long)(seconds / DT); i < n; i++) sim_tick(a);
+
+    Image img = render_image(a, rt);
     int ok = ExportImage(img, path);
     UnloadImage(img);
-    UnloadRenderTexture(rt);
-
     if (!ok) { fprintf(stderr, "viewer: could not write %s\n", path); return 1; }
     printf("saved %s (t = %.1f s)\n", path, a->t);
     return 0;
 }
 
+/* --frames: fly the demo mission and save one frame every 0.1 s of simulated time as
+ * DIR/0000.png, DIR/0001.png, ... (tools/make_gif.sh turns them into docs/viewer.gif) */
+static int save_frames(App *a, RenderTexture2D rt, const char *dir, float seconds) {
+    offline_setup(a);          /* the camera stays fixed, so a GIF only has to store what moves */
+    if (!DirectoryExists(dir) && MakeDirectory(dir) != 0) {
+        fprintf(stderr, "viewer: could not create %s\n", dir);
+        return 1;
+    }
+    int n = (int)(seconds * 10.0f);
+    for (int f = 0; f < n; f++) {
+        for (int i = 0; i < 100; i++) sim_tick(a);
+        Image img = render_image(a, rt);
+        int ok = ExportImage(img, TextFormat("%s/%04d.png", dir, f));
+        UnloadImage(img);
+        if (!ok) { fprintf(stderr, "viewer: could not write frames to %s\n", dir); return 1; }
+    }
+    printf("saved %d frames to %s/\n", n, dir);
+    return 0;
+}
+
 int main(int argc, char **argv) {
-    const char *shot = NULL;
-    float shot_seconds = 21.0f;
-    if (argc >= 3 && strcmp(argv[1], "--shot") == 0) {
-        shot = argv[2];
-        if (argc >= 4) shot_seconds = (float)atof(argv[3]);
-    } else if (argc != 1) {
-        fprintf(stderr, "usage: %s [--shot out.png [seconds]]\n", argv[0]);
+    const char *mode = argc > 1 ? argv[1] : NULL;
+    const char *out  = argc > 2 ? argv[2] : NULL;
+    float seconds    = argc > 3 ? (float)atof(argv[3]) : 0.0f;
+    int shot = mode && out && strcmp(mode, "--shot") == 0;
+    int frames = mode && out && strcmp(mode, "--frames") == 0;
+    if (argc > 1 && !shot && !frames) {
+        fprintf(stderr, "usage: %s                            interactive window\n"
+                        "       %s --shot out.png [seconds]    one frame of the demo mission\n"
+                        "       %s --frames dir [seconds]      10 frames per second of the demo mission\n",
+                argv[0], argv[0], argv[0]);
         return 2;
     }
 
     SetTraceLogLevel(LOG_WARNING);
-    SetConfigFlags(shot ? FLAG_WINDOW_HIDDEN : (FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT));
+    SetConfigFlags((shot || frames) ? FLAG_WINDOW_HIDDEN : (FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT));
     InitWindow(1280, 720, "droneforge");
     if (!IsWindowReady()) {
         fprintf(stderr, "viewer: could not open a window (no display? on WSL2 this needs WSLg)\n");
@@ -493,8 +525,11 @@ int main(int argc, char **argv) {
     static App app;          /* static because the trail makes it ~50 kB */
     app_init(&app);
 
-    if (shot) {
-        int rc = save_shot(&app, shot, shot_seconds);
+    if (shot || frames) {
+        RenderTexture2D rt = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
+        int rc = shot ? save_shot(&app, rt, out, seconds > 0.0f ? seconds : 21.0f)
+                      : save_frames(&app, rt, out, seconds > 0.0f ? seconds : 40.0f);
+        UnloadRenderTexture(rt);
         CloseWindow();
         return rc;
     }
