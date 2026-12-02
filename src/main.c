@@ -1,30 +1,14 @@
 /*
- * droneforge demo: simulated mission (take-off -> square -> landing).
+ * droneforge demo: flies the demo mission (take-off -> square -> landing) without graphics.
  *   ./droneforge [seconds] > flight.csv     CSV on stdout, summary on stderr
+ * The same simulator and controller run live in 3D in viewer/viewer.c (make fly).
  */
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "ctrl.h"
+#include "mission.h"
 #include "sim.h"
-
-typedef struct { float x, y, z, yaw, hold_s; } Waypoint;
-
-static const Waypoint mission[] = {
-    { 0, 0, 5, 0.0f, 4 },    /* take off */
-    { 6, 0, 5, 0.0f, 3 },
-    { 6, 6, 8, 0.0f, 3 },
-    { 0, 6, 8, 1.0f, 3 },    /* also turns the nose */
-    { 0, 0, 5, 0.0f, 3 },
-    { 0, 0, 0, 0.0f, 3 },    /* land */
-};
-#define N_WP (int)(sizeof mission / sizeof mission[0])
-
-/* trajectory generator: move the setpoint towards the target at limited speed */
-static float approach(float cur, float target, float max_step) {
-    float d = target - cur;
-    return d > max_step ? cur + max_step : (d < -max_step ? cur - max_step : target);
-}
 
 int main(int argc, char **argv) {
     float t_end = argc > 1 ? (float)atof(argv[1]) : 40.0f;
@@ -39,21 +23,14 @@ int main(int argc, char **argv) {
     Controller ctrl;
     ctrl_init(&ctrl, &sim.p);
 
+    Mission mission;
+    mission_init(&mission, demo_mission, demo_mission_len);
     Setpoint sp = { 0, 0, 0, 0 };
-    int wp = 0;
-    float wp_t = 0.0f, t = 0.0f;
+    float t = 0.0f;
 
     printf("t,x,y,z,roll,pitch,yaw,m0,m1,m2,m3\n");
     for (long step = 0; t < t_end; step++, t = (float)step * dt) {
-        const Waypoint *w = &mission[wp];
-        sp.x   = approach(sp.x,   w->x,   2.0f * dt);
-        sp.y   = approach(sp.y,   w->y,   2.0f * dt);
-        sp.z   = approach(sp.z,   w->z,   1.5f * dt);
-        sp.yaw = approach(sp.yaw, w->yaw, 0.5f * dt);
-        if (sp.x == w->x && sp.y == w->y && sp.z == w->z && sp.yaw == w->yaw) {
-            wp_t += dt;
-            if (wp_t >= w->hold_s && wp < N_WP - 1) { wp++; wp_t = 0.0f; }
-        }
+        mission_update(&mission, &sp, dt);
 
         Vec3 gyro, accel;
         sim_imu(&sim, &gyro, &accel);
@@ -68,6 +45,6 @@ int main(int argc, char **argv) {
                    motors[0], motors[1], motors[2], motors[3]);
     }
     fprintf(stderr, "end: pos=(%.2f, %.2f, %.2f) on_ground=%d waypoint=%d/%d\n",
-            sim.s.pos.x, sim.s.pos.y, sim.s.pos.z, sim.s.on_ground, wp + 1, N_WP);
+            sim.s.pos.x, sim.s.pos.y, sim.s.pos.z, sim.s.on_ground, mission.idx + 1, mission.n);
     return 0;
 }
